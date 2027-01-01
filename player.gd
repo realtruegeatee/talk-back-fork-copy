@@ -9,6 +9,8 @@ const GUARD_SPEED := 2.4
 const BLOCK_SPEED := 1.5
 const HEAD_HEIGHT := Vector3(0, 1.62, 0)
 const HOLD_TO_CHARGE := 0.24
+const PARRY_WINDOW := 0.28
+const PARRY_COOLDOWN := 0.5
 const OUTFITS := [Color(1, 1, 1, 0), Color(0.14, 0.27, 0.45, 1), Color(0.24, 0.36, 0.25, 1), Color(0.72, 0.7, 0.64, 1), Color(0.1, 0.1, 0.12, 1)]
 
 var game: Node3D
@@ -33,6 +35,8 @@ var health := 100
 var regen_delay := 0.0
 var regen := 0.0
 var blocking := false
+var block_age := 999.0
+var parry_cooldown := 0.0
 var sprinting := false
 var action_cooldown := 0.0
 var dodge_timer := 0.0
@@ -208,7 +212,7 @@ func _physics_process(delta: float) -> void:
 			animator.release(0.35)
 	_regenerate(delta)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	blocking = captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and combat.is_free() and dodge_timer <= 0.0
+	_update_block(captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and combat.is_free() and dodge_timer <= 0.0 and stun_timer <= 0.0 and not is_instance_valid(sitting_seat), delta)
 	if punch_held and combat.is_free():
 		punch_time += delta
 		if punch_time > HOLD_TO_CHARGE:
@@ -234,6 +238,18 @@ func _physics_process(delta: float) -> void:
 	animator.block_target = 1.0 if blocking else 0.0
 	_footsteps()
 	_check_bumps()
+
+
+func _update_block(held: bool, delta: float) -> void:
+	parry_cooldown = maxf(0.0, parry_cooldown - delta)
+	if held and not blocking:
+		block_age = 0.0 if parry_cooldown <= 0.0 else 999.0
+		parry_cooldown = PARRY_COOLDOWN
+	elif held:
+		block_age += delta
+	else:
+		block_age = 999.0
+	blocking = held
 
 
 func _move(direction: Vector3, delta: float) -> void:
@@ -472,7 +488,7 @@ func _change_clothes() -> void:
 
 
 ## `kind` names the side that was struck, see fight/hit_* clips.
-func take_hit(damage: int, from_position: Vector3, kind: String = "hit_front") -> String:
+func take_hit(damage: int, from_position: Vector3, kind: String = "hit_front", can_parry: bool = true) -> String:
 	if arrested or downed > 0.0:
 		return "ignored"
 	if dodge_timer > 0.0:
@@ -484,6 +500,11 @@ func take_hit(damage: int, from_position: Vector3, kind: String = "hit_front") -
 	push = push.normalized()
 	engaged = maxf(engaged, 4.0)
 	regen_delay = 6.0
+	if blocking and can_parry and block_age <= PARRY_WINDOW:
+		block_age = 999.0
+		combat.parry()
+		animator.play("fight/block_hit", 0.04, 0.15)
+		return "parried"
 	var outcome := "hit"
 	if blocking:
 		combat.defense(false)
@@ -547,7 +568,7 @@ func tasered(from_position: Vector3) -> void:
 	if dodge_timer > 0.0:
 		combat.defense(true)
 		return
-	take_hit(5, from_position)
+	take_hit(5, from_position, "hit_front", false)
 	if not blocking and not arrested and downed <= 0.0:
 		stun_timer = 1.2
 		combat.cancel()

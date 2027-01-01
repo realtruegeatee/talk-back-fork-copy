@@ -373,10 +373,10 @@ func _update_heat() -> void:
 
 # ---------------------------------------------------------------- events
 
-func say(speaker: String, text: String) -> void:
+func say(speaker: String, text: String, duration: float = 4.0) -> void:
 	subtitle.text = "%s: %s" % [speaker, text]
 	subtitle.set_meta("line", text)
-	subtitle_time = 4.0
+	subtitle_time = duration
 
 
 func hurt(damage: float) -> void:

@@ -43,6 +43,7 @@ var pending_reply: Dictionary = {}
 
 
 func _ready() -> void:
+	DisplayServer.window_set_title("Talk Back - elevenlabs.io")
 	rng.randomize()
 	var file := FileAccess.open("res://dialogue.json", FileAccess.READ)
 	if file == null:
@@ -242,7 +243,7 @@ func recruit_friend(source: CharacterBody3D) -> void:
 	var closest: CharacterBody3D
 	var best := 12.0
 	for npc in pedestrians:
-		if npc == source or npc.knocked_out or npc.fighting:
+		if npc == source or npc.knocked_out or npc.subdued or npc.fighting:
 			continue
 		var distance: float = npc.global_position.distance_to(source.global_position)
 		if distance < best:
@@ -264,11 +265,12 @@ func say(speaker: String, line: String, actor: Node3D = null) -> void:
 
 func _show_line(speaker: String, line: String, actor: Node3D) -> void:
 	speech_actor = actor
-	speech_time = 3.5 if is_instance_valid(actor) else 0.0
+	var voice_duration: float = sound.say_line(speaker, line, actor)
+	speech_time = maxf(3.5, voice_duration + 0.4) if is_instance_valid(actor) else 0.0
 	if is_instance_valid(actor) and is_instance_valid(speech_bubble):
 		speech_bubble.show_line(speaker, line, actor)
 	if is_instance_valid(hud):
-		hud.say(speaker, line)
+		hud.say(speaker, line, maxf(4.0, voice_duration + 0.4))
 
 
 func line(category: String) -> String:

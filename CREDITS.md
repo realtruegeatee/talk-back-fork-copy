@@ -1,5 +1,14 @@
 # Asset credits
 
+## Spoken dialogue — ElevenLabs
+
+NPC dialogue was generated with ElevenLabs (Liam and Daniel voices):
+https://elevenlabs.io. These recordings are not CC0. They were generated on
+the free plan, which does not include commercial-use rights. ElevenLabs
+requires attribution in the title when publishing free-plan output; consult
+https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform
+before distribution.
+
 ## Characters and everyday animations — MIT
 
 - Microsoft, **Rocketbox Avatar Library** — people, clothing and most body

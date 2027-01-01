@@ -132,7 +132,13 @@ func _resolve_attack(player: CharacterBody3D) -> void:
 	else:
 		controller.game.sound.play_at("whoosh", global_position + Vector3.UP * 1.3, 0.0, 0.8)
 		if distance < 2.2:
-			player.take_hit(8, global_position, "hit_left")
+			if player.take_hit(8, global_position, "hit_left") == "parried":
+				attack_windup = 0.0
+				attack_animation = 0.0
+				attack_cooldown = maxf(attack_cooldown, 1.4)
+				hit_time = 1.0
+				knockback = (global_position - player.global_position).normalized() * 3.0
+				_play("fight/hit_front", 0.04, 1.0, true)
 
 
 func _face(direction: Vector3, delta: float, rate: float) -> void:

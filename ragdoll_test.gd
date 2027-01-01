@@ -41,7 +41,7 @@ func _test() -> void:
 	assert(torso.global_position.distance_to(shifted) < 1.0)
 	npc._get_up()
 	await create_timer(1.0).timeout
-	assert(not npc.knocked_out and not npc.collider.disabled and npc.fighting)
+	assert(not npc.knocked_out and not npc.collider.disabled and not npc.fighting and npc.subdued)
 	game.queue_free()
 	await process_frame
 	await create_timer(0.5).timeout

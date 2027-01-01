@@ -56,6 +56,7 @@ var insult_count := 0
 var has_been_hit := false
 var fighting := false
 var knocked_out := false
+var subdued := false
 var hp := 3.0
 var proximity := 0.0
 var proximity_stage := 0
@@ -265,7 +266,7 @@ func _think(delta: float) -> void:
 	_update_proximity(delta, distance)
 	if ambient_timer <= 0.0:
 		ambient_timer = rng.randf_range(16.0, 30.0)
-		if distance < 7.0 and not fighting and fleeing <= 0.0 and partner == null and _can_see_player():
+		if distance < 7.0 and not subdued and not fighting and fleeing <= 0.0 and partner == null and _can_see_player():
 			speak("ambient")
 			_look_at_player(2.5)
 	if floored > 0.0:
@@ -615,7 +616,7 @@ func _update_debug() -> void:
 # ---------------------------------------------------------------- patience
 
 func _update_proximity(delta: float, distance: float) -> void:
-	if fighting or fleeing > 0.0:
+	if subdued or fighting or fleeing > 0.0:
 		return
 	if distance > 8.0 and proximity == 0.0 and anger == 0 and follow_time == 0.0:
 		proximity_stage = 0
@@ -648,8 +649,9 @@ func _update_proximity(delta: float, distance: float) -> void:
 		_break_chat()
 		_play("fight/shove", 0.06, 1.0, true)
 		attack_animation_time = 0.5
-		game.player.take_hit(5, global_position)
 		fighting = true
+		if game.player.take_hit(5, global_position) == "parried":
+			parried()
 	elif proximity >= TUNING.annoyed_seconds * patience and proximity_stage < 2:
 		proximity_stage = 2
 		state = State.ANNOYED
@@ -751,12 +753,23 @@ func _resolve_attack(distance: float) -> void:
 	if not fighting or distance > data.reach:
 		return
 	var result: String = game.player.take_hit(data.damage, global_position, data.hit)
-	if result == "blocked":
+	if result == "parried":
+		parried()
+	elif result == "blocked":
 		attack_animation_time += 0.25
 	elif rng.randf() < 0.35:
 		retreat = rng.randf_range(0.4, 0.8)
 	elif rng.randf() < 0.4 and result == "hit":
 		attack_timer = 0.35 # follows up
+
+
+func parried() -> void:
+	attack_windup = 0.0
+	attack_animation_time = 0.0
+	attack_timer = maxf(attack_timer, 1.4)
+	hit_reaction_time = 1.0
+	knockback = -_to_player().normalized() * 3.0
+	_play("fight/hit_front", 0.04, 1.0, true)
 
 
 ## Called when the player starts a punch at this person.
@@ -787,6 +800,7 @@ func punched(damage: float = 1.0, kind: String = "hit_front") -> String:
 	leave_seat()
 	_break_chat()
 	_hold("")
+	subdued = false
 	fetch_timer = 0.0
 	call_timer = 0.0
 	cowering = 0.0
@@ -888,10 +902,24 @@ func _finish_getting_up() -> void:
 	hp = TUNING.maximum_hp
 	getting_up = false
 	knocked_out = false
-	fighting = has_been_hit
-	if courage < 0.95:
-		fleeing = rng.randf_range(6.0, 9.0)
-	state = State.FIGHT if fighting else State.RETURN_ROUTINE
+	subdued = true
+	fighting = false
+	has_been_hit = false
+	anger = 0
+	bump_count = 0
+	insult_count = 0
+	proximity = 0.0
+	proximity_stage = 0
+	calm_time = 0.0
+	follow_time = 0.0
+	fleeing = 0.0
+	cowering = 0.0
+	floored = 0.0
+	attack_windup = 0.0
+	attack_animation_time = 0.0
+	call_timer = 0.0
+	fetch_timer = 0.0
+	_resume_routine()
 
 
 # ---------------------------------------------------------------- witnesses
@@ -962,7 +990,7 @@ func _resume_routine() -> void:
 
 
 func witness_fight(source: CharacterBody3D) -> void:
-	if source == self or knocked_out or fighting or fleeing > 0.0 or witness_cooldown > 0.0:
+	if source == self or subdued or knocked_out or fighting or fleeing > 0.0 or witness_cooldown > 0.0:
 		return
 	var distance := global_position.distance_to(source.global_position)
 	if distance > TUNING.hearing_distance or not _can_see_player():
@@ -1047,6 +1075,9 @@ func _update_seated(delta: float) -> void:
 		if sitting_pressure == 0.0:
 			sitting_stage = 0
 		return
+	if subdued:
+		_play(sit_clip, 0.5)
+		return
 	_play("sit_look" if sitting_stage < 4 else "sit_shrug", 0.4)
 	if body_modifier.active:
 		body_modifier.look_at_point = game.player.global_position + Vector3.UP * 1.25
@@ -1082,6 +1113,9 @@ func _update_seated(delta: float) -> void:
 # ---------------------------------------------------------------- talk
 
 func insulted() -> void:
+	if subdued:
+		speak("subdued")
+		return
 	insult_count += 1
 	anger += 1
 	proximity += 1.5
@@ -1149,6 +1183,9 @@ func bump(was_sprinting: bool) -> void:
 		_play("knockback", 0.06, 1.05, true)
 	else:
 		_play("fight/" + ("hit_right" if side > 0.0 else "hit_left"), 0.06, 0.9, true)
+	if subdued:
+		speak("subdued")
+		return
 	bump_count += 1
 	anger += 2 if was_sprinting else 1
 	speak("bump_fast" if was_sprinting else "bump")
@@ -1181,10 +1218,12 @@ func shift_origin(amount: Vector3) -> void:
 
 
 func remember() -> Dictionary:
-	return {"anger": anger, "bumps": bump_count, "insults": insult_count, "hit": has_been_hit, "fighting": fighting, "hp": hp, "temper": temper, "patience": patience, "courage": courage, "speed": walk_speed, "gait": gait}
+	var calm := subdued or knocked_out
+	return {"anger": 0 if calm else anger, "bumps": 0 if calm else bump_count, "insults": 0 if calm else insult_count, "hit": false if calm else has_been_hit, "fighting": false if calm else fighting, "hp": TUNING.maximum_hp if calm else hp, "temper": temper, "patience": patience, "courage": courage, "speed": walk_speed, "gait": gait, "subdued": calm}
 
 
 func restore_memory(memory: Dictionary) -> void:
+	subdued = memory.get("subdued", false)
 	anger = memory.anger
 	bump_count = memory.bumps
 	insult_count = memory.insults

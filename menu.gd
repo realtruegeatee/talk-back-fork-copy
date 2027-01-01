@@ -9,7 +9,7 @@ const SAVE := "user://settings.cfg"
 
 const CONTROLS := [
 	["W A S D", "Walk"], ["Shift", "Sprint"], ["Space", "Jump"], ["Ctrl", "Dodge or roll"], ["Left click", "Punch, keep clicking for combos"],
-	["Hold left", "Charge a heavy punch"], ["Right click", "Block"], ["E", "Talk and calm down"], ["Q", "Insult"], ["G", "Sit down or stand up"],
+	["Hold left", "Charge a heavy punch"], ["Right click", "Block; tap just before a hit to parry"], ["E", "Talk and calm down"], ["Q", "Insult"], ["G", "Sit down or stand up"],
 	["H", "Change shirt, helps to lose the police"], ["F12", "Save a screenshot"], ["Esc", "Pause"]
 ]
 const DEFAULTS := {

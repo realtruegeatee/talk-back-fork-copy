@@ -222,6 +222,13 @@ func defense(perfect: bool) -> void:
 		player.game.effects.impact(player.global_position + Vector3(0, 1.2, 0), Vector3.UP, false)
 
 
+func parry() -> void:
+	defense(false)
+	player.game.sound.play_at("whoosh", player.global_position + Vector3.UP, 0.0, 1.3)
+	shake = maxf(shake, 0.3)
+	_freeze(45)
+
+
 func knockout_landing(location: Vector3) -> void:
 	player.game.sound.play_at("body_fall", location, 2.0)
 	player.game.effects.dust(location)

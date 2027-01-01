@@ -78,7 +78,7 @@ func _test() -> void:
 	assert(npc.ragdoll.simulator.get_node("Physical_Torso").is_simulating_physics())
 	npc._get_up()
 	await create_timer(1.0).timeout
-	assert(not npc.knocked_out and npc.fighting and npc.hp == 3)
+	assert(not npc.knocked_out and not npc.fighting and npc.subdued and npc.hp == 3)
 	print("PASS: solid props, NPC collision, spring arm, sprint clips, jump and knockout recovery")
 	game.queue_free()
 	await process_frame

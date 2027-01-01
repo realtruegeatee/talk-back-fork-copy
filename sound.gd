@@ -23,6 +23,8 @@ var next := 0
 var interface_player: AudioStreamPlayer
 var heart: AudioStreamPlayer
 var ambience: AudioStreamPlayer
+var speech: AudioStreamPlayer3D
+var speech_actor: Node3D
 
 
 func setup(owner_game: Node3D) -> void:
@@ -64,6 +66,41 @@ func _ready() -> void:
 	ambience = _flat("Street", streams.street[0], -9.0)
 	ambience.process_mode = Node.PROCESS_MODE_ALWAYS
 	ambience.play(randf() * 40.0)
+	speech = AudioStreamPlayer3D.new()
+	speech.bus = "Effects"
+	speech.unit_size = 8.0
+	speech.max_distance = 30.0
+	add_child(speech)
+
+
+func _process(_delta: float) -> void:
+	if speech.playing and is_instance_valid(speech_actor):
+		speech.global_position = speech_actor.global_position + Vector3.UP * 1.5
+
+
+func say_line(speaker: String, text: String, actor: Node3D) -> float:
+	speech.stop()
+	speech_actor = null
+	var voice := ""
+	if is_instance_valid(actor) and actor.is_in_group("pedestrians"):
+		voice = "m1"
+	elif (is_instance_valid(actor) and actor.is_in_group("officers")) or speaker.begins_with("Officer "):
+		voice = "officer_m"
+	else:
+		return 0.0
+	var path := "res://assets/audio/voice/%s/%s.ogg" % [voice, text.md5_text()]
+	if not ResourceLoader.exists(path):
+		push_warning("Missing voice recording for: " + text)
+		return 0.0
+	speech.stream = load(path)
+	speech_actor = actor
+	speech.pitch_scale = 1.0
+	if is_instance_valid(actor):
+		speech.global_position = actor.global_position + Vector3.UP * 1.5
+	else:
+		speech.global_position = game.player.global_position + Vector3.UP
+	speech.play()
+	return speech.stream.get_length()
 
 
 func _flat(bus: String, stream: AudioStream, db: float) -> AudioStreamPlayer:
